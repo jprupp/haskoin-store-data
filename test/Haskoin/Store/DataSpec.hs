@@ -5,6 +5,8 @@ module Haskoin.Store.DataSpec (spec) where
 import Control.Monad (forM_)
 import Data.Aeson (Value)
 import Data.Aeson qualified as A
+import Data.Aeson.Encoding (encodingToLazyByteString)
+import Data.Aeson.Types (parseMaybe)
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as B
 import Data.ByteString.Lazy qualified as BL
@@ -375,6 +377,31 @@ spec = do
         nullBalance b
           === (b.confirmed == 0 && b.unconfirmed == 0 && b.utxo == 0 && b.txs == 0 && b.received == 0)
           .&&. nullBalance (zeroBalance b.address)
+
+  -- a SegWit address has no text form on Bitcoin Cash, and haskoin-core 3
+  -- stopped the program for it: the JSON says null, or leaves the field out
+  describe "An address with no text form on its network" $ do
+    let (witness, net) = (WitnessPubKeyAddress, bch)
+    it "has no text there, and the JSON of its fields is null or absent" $
+      forAll arbitraryHash160 $ \h -> do
+        let a = witness h
+            b = zeroBalance a
+            o = BinfoTxOutput 0 False 1 0 (BinfoTxIdIndex 0) B.empty [] (Just a) Nothing
+        addrToText net a `shouldBe` Nothing
+        marshalValue net b `shouldSatisfy` \case
+          A.Object m -> KeyMap.lookup "address" m == Just A.Null
+          _ -> False
+        A.decode (encodingToLazyByteString (marshalEncoding net b))
+          `shouldBe` Just (marshalValue net b)
+        marshalValue net o `shouldSatisfy` \case
+          A.Object m -> not (KeyMap.member "addr" m)
+          _ -> False
+        A.decode (encodingToLazyByteString (marshalEncoding net o))
+          `shouldBe` Just (marshalValue net o)
+    it "does not read back as an address" $
+      forAll arbitraryHash160 $ \h ->
+        parseMaybe (unmarshalValue net) (marshalValue net (zeroBalance (witness h)))
+          `shouldBe` (Nothing :: Maybe Balance)
 
   describe "Tokens" $ do
     it "are read from the script field on Bitcoin Cash only" $

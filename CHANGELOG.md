@@ -6,6 +6,45 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [5.0.0] - 2026-12-01
+
+For haskoin-core 4.0.0. The JSON and the binary encodings of every type are
+byte for byte what they were in 4.0.0: only the dependency, and what a
+`SoftPath` or an `Address` is, change under them.
+
+This is a major release because the types of this package hold those of
+haskoin-core. `BinfoXPubPath.deriv` is a `SoftPath` whose steps are now
+`PathIndex` values (write `Deriv :/ idx 0 :/ idx 1`, and `pathIndex` for an
+index that is known only at run time); an `Address` has no `MarshalJSON`
+instance any more, and a `Network` has other fields. A program that uses
+both packages moves to haskoin-core 4 with this one. It needs GHC 9.10 or
+later.
+
+### Changed
+
+- **Needs haskoin-core 4.0.0** (`>= 4.0.0 && < 4.1`).
+- **An address that has no text form on the network is written as `null`,
+  or left out, where haskoin-core 3 stopped the program with an error.**
+  The store makes its addresses from the scripts of the network, which
+  always have one, so what it writes is unchanged. For an address made by
+  hand, such as a SegWit address on Bitcoin Cash, the fields `address` of
+  `Balance`, `TokenBalance`, `BinfoBalance` and `BinfoRawAddr`, and the
+  list `addresses` of an `EventCommand`, hold `null`; the optional fields
+  of `Unspent`, `StoreInput`, `StoreOutput` hold `null`, as for an output
+  without an address; and the field `addr` of a `BinfoTxOutput` is left out.
+  Such JSON does not read back as an address.
+
+### Tests
+
+- Every encoding was compared with the one of 4.0.0, on 40,320 values of
+  every network: each was written by 4.0.0, read and written again by this
+  version, and again the other way round, with the same bytes. The
+  paths of `BinfoXPubPath` that the parser accepts and refuses are the
+  same too.
+- A test for the addresses that have no text form.
+- The tests write `Deriv :/ idx 0`, and update records without the type
+  annotation that GHC warns about.
+
 ## [4.0.0] - 2026-11-25
 
 The types and requests of the tokens of Bitcoin Cash (CashTokens), for

@@ -33,6 +33,9 @@ main = do
   print r
 ```
 
+This version needs haskoin-core 4.0.0, which a program that uses both has to
+use as well.
+
 The client appends the name of the network to the host, as in the layout of
 api.haskoin.com. The API speaks JSON, and so does the client.
 
@@ -119,6 +122,11 @@ import Haskoin.Store.Data (EventCommand (..))
 -- a text frame: {"type":"watch","addresses":["bc1q…"]}
 frame = marshalJSON net (EventWatch [addr])
 ```
+
+An address that has no text form on the network (a SegWit address on Bitcoin
+Cash, say) cannot be written in JSON: the field holds `null`, or is left out
+where it is optional. The store never makes such an address, since it takes
+them from the scripts of the network.
 
 Blocks are always told. A connection that has sent no command hears of
 every transaction, unless its URL says what to watch, or `quiet=true` for

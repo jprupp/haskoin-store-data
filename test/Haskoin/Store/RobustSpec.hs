@@ -1,3 +1,4 @@
+{-# LANGUAGE RecordWildCards #-}
 {-# LANGUAGE OverloadedRecordDot #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -160,7 +161,8 @@ spec = do
     it "of xpub paths has no two different ones equal" $ do
       key <- generate (arbitraryXPubKey)
       let a = BinfoXPubPath {key = key, deriv = Deriv :/ idx 0}
-          b = BinfoXPubPath {key = key {index = key.index + 1}, deriv = Deriv :/ idx 0}
+          next = case key of XPubKey {index = i, ..} -> XPubKey {index = i + 1, ..}
+          b = BinfoXPubPath {key = next, deriv = Deriv :/ idx 0}
       (a == b, compare a b == EQ) `shouldBe` (False, False)
 
   describe "Client" $ do
