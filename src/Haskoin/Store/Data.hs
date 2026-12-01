@@ -629,7 +629,7 @@ instance Serialize TokenBalance where
 instance MarshalJSON Network TokenBalance where
   marshalValue net b =
     A.object
-      [ "address" .= marshalValue net b.address,
+      [ "address" .= addressValue net b.address,
         "category" .= b.category,
         "confirmed" .= show b.confirmedTokens,
         "unconfirmed" .= show b.unconfirmedTokens,
@@ -642,7 +642,7 @@ instance MarshalJSON Network TokenBalance where
   marshalEncoding net b =
     A.pairs $
       mconcat
-        [ "address" `A.pair` marshalEncoding net b.address,
+        [ "address" `A.pair` addressEncoding net b.address,
           "category" `A.pair` toEncoding b.category,
           "confirmed" `A.pair` A.string (show b.confirmedTokens),
           "unconfirmed" `A.pair` A.string (show b.unconfirmedTokens),
@@ -654,7 +654,7 @@ instance MarshalJSON Network TokenBalance where
 
   unmarshalValue net =
     A.withObject "TokenBalance" $ \o -> do
-      address <- o .: "address" >>= unmarshalValue net
+      address <- o .: "address" >>= addrFromJSON net
       category <- o .: "category"
       confirmedTokens <- o .: "confirmed" >>= amount
       unconfirmedTokens <- o .: "unconfirmed" >>= amount
@@ -704,7 +704,7 @@ tokenSeries net script
 instance MarshalJSON Network Balance where
   marshalValue net b =
     A.object
-      [ "address" .= marshalValue net b.address,
+      [ "address" .= addressValue net b.address,
         "confirmed" .= b.confirmed,
         "unconfirmed" .= b.unconfirmed,
         "utxo" .= b.utxo,
@@ -715,7 +715,7 @@ instance MarshalJSON Network Balance where
   marshalEncoding net b =
     A.pairs $
       mconcat
-        [ "address" `A.pair` marshalEncoding net b.address,
+        [ "address" `A.pair` addressEncoding net b.address,
           "confirmed" `A.pair` A.word64 b.confirmed,
           "unconfirmed" `A.pair` A.word64 b.unconfirmed,
           "utxo" `A.pair` A.word64 b.utxo,
@@ -730,7 +730,7 @@ instance MarshalJSON Network Balance where
       utxo <- o .: "utxo"
       txs <- o .: "txs"
       received <- o .: "received"
-      address <- unmarshalValue net =<< o .: "address"
+      address <- addrFromJSON net =<< o .: "address"
       return Balance {..}
 
 -- | Unspent output.
@@ -829,7 +829,7 @@ scriptInputKind s
 instance MarshalJSON Network Unspent where
   marshalValue net u =
     A.object $
-      [ "address" .= fmap (marshalValue net) u.address,
+      [ "address" .= fmap (addressValue net) u.address,
         "block" .= u.block,
         "txid" .= u.outpoint.hash,
         "index" .= u.outpoint.index,
@@ -841,7 +841,7 @@ instance MarshalJSON Network Unspent where
   marshalEncoding net u =
     A.pairs $
       mconcat
-        [ "address" `A.pair` maybe A.null_ (marshalEncoding net) u.address,
+        [ "address" `A.pair` maybe A.null_ (addressEncoding net) u.address,
           "block" `A.pair` toEncoding u.block,
           "txid" `A.pair` toEncoding u.outpoint.hash,
           "index" `A.pair` A.word32 u.outpoint.index,
@@ -859,7 +859,7 @@ instance MarshalJSON Network Unspent where
       script <- o .: "pkscript" >>= jsonHex
       address <-
         o .: "address"
-          >>= maybe (return Nothing) (fmap Just . unmarshalValue net)
+          >>= maybe (return Nothing) (fmap Just . addrFromJSON net)
       return Unspent {outpoint = OutPoint {..}, ..}
 
 -- | Database value for a block entry.
@@ -1038,7 +1038,7 @@ instance MarshalJSON Network StoreInput where
         "sequence" .= sequence,
         "pkscript" .= String (encodeHex pkscript),
         "value" .= value,
-        "address" .= (marshalValue net <$> address),
+        "address" .= (addressValue net <$> address),
         "witness" .= map encodeHex witness
       ]
         <> tokenPairs net pkscript
@@ -1066,7 +1066,7 @@ instance MarshalJSON Network StoreInput where
           "sequence" `A.pair` A.word32 sequence,
           "pkscript" `A.pair` hexEncoding (B.fromStrict pkscript),
           "value" `A.pair` A.word64 value,
-          "address" `A.pair` maybe A.null_ (marshalEncoding net) address,
+          "address" `A.pair` maybe A.null_ (addressEncoding net) address,
           "witness" `A.pair` A.list (hexEncoding . B.fromStrict) witness,
           tokenSeries net pkscript
         ]
@@ -1099,7 +1099,7 @@ instance MarshalJSON Network StoreInput where
           value <- o .: "value"
           address <-
             o .: "address"
-              >>= maybe (return Nothing) (fmap Just . unmarshalValue net)
+              >>= maybe (return Nothing) (fmap Just . addrFromJSON net)
           return StoreInput {..}
 
 -- | Parse a hex string in JSON.
@@ -1168,7 +1168,7 @@ data StoreOutput = StoreOutput
 instance MarshalJSON Network StoreOutput where
   marshalValue net o =
     A.object $
-      [ "address" .= (marshalValue net <$> o.address),
+      [ "address" .= (addressValue net <$> o.address),
         "pkscript" .= encodeHex o.script,
         "value" .= o.value,
         "spent" .= isJust o.spender,
@@ -1179,7 +1179,7 @@ instance MarshalJSON Network StoreOutput where
   marshalEncoding net o =
     A.pairs $
       mconcat
-        [ "address" `A.pair` maybe A.null_ (marshalEncoding net) o.address,
+        [ "address" `A.pair` maybe A.null_ (addressEncoding net) o.address,
           "pkscript" `A.pair` hexEncoding (B.fromStrict o.script),
           "value" `A.pair` A.word64 o.value,
           "spent" `A.pair` A.bool (isJust o.spender),
@@ -1194,7 +1194,7 @@ instance MarshalJSON Network StoreOutput where
       spender <- o .: "spender"
       address <-
         o .: "address"
-          >>= maybe (return Nothing) (fmap Just . unmarshalValue net)
+          >>= maybe (return Nothing) (fmap Just . addrFromJSON net)
       return StoreOutput {..}
 
 -- | Output spent by an input, as stored with the transaction.
@@ -2532,7 +2532,7 @@ instance MarshalJSON Network EventCommand where
     EventNone -> A.object ["type" .= String "none"]
     where
       addresses t as =
-        A.object ["type" .= String t, "addresses" .= map (marshalValue net) as]
+        A.object ["type" .= String t, "addresses" .= map (addressValue net) as]
       xpub t x =
         A.object
           [ "type" .= String t,
@@ -2567,7 +2567,7 @@ instance MarshalJSON Network EventCommand where
             name <- o .:? "derive" .!= "legacy"
             deriv <- maybe (fail "Unknown derivation") return (textToDeriveType name)
             return $ xs XPubSpec {..}
-          Nothing -> fmap as $ o .: "addresses" >>= mapM (unmarshalValue net)
+          Nothing -> fmap as $ o .: "addresses" >>= mapM (addrFromJSON net)
       hex = maybe (fail "Not hexadecimal") return . decodeHex
       flag n
         | n > 2 = fail "Unknown filter flags"
@@ -2946,7 +2946,7 @@ instance MarshalJSON Network BinfoRawAddr where
       ]
     where
       address = case r.address of
-        BinfoAddr a -> marshalValue net a
+        BinfoAddr a -> addressValue net a
         BinfoXpub x -> marshalValue net x
       h160 =
         encodeHex . runPutS . serialize
@@ -2968,7 +2968,7 @@ instance MarshalJSON Network BinfoRawAddr where
         ]
     where
       address = case r.address of
-        BinfoAddr a -> marshalEncoding net a
+        BinfoAddr a -> addressEncoding net a
         BinfoXpub x -> marshalEncoding net x
       h160 =
         hexEncoding . runPutL . serialize
@@ -2980,7 +2980,7 @@ instance MarshalJSON Network BinfoRawAddr where
     A.withObject "BinfoRawAddr" $ \o -> do
       addr <- o .: "address"
       address <-
-        BinfoAddr <$> unmarshalValue net addr
+        BinfoAddr <$> addrFromJSON net addr
           <|> BinfoXpub <$> unmarshalValue net addr
       balance <- o .: "final_balance"
       utxo <- o .: "n_unredeemed"
@@ -3061,7 +3061,7 @@ data BinfoBalance
 instance MarshalJSON Network BinfoBalance where
   marshalValue net b@BinfoAddrBalance {} =
     A.object
-      [ "address" .= marshalValue net b.address,
+      [ "address" .= addressValue net b.address,
         "final_balance" .= b.balance,
         "n_tx" .= b.txs,
         "total_received" .= b.received,
@@ -3091,7 +3091,7 @@ instance MarshalJSON Network BinfoBalance where
         sent <- o .: "total_sent"
         return BinfoXPubBalance {..}
       a o = do
-        address <- unmarshalValue net =<< o .: "address"
+        address <- addrFromJSON net =<< o .: "address"
         balance <- o .: "final_balance"
         txs <- o .: "n_tx"
         received <- o .: "total_received"
@@ -3101,7 +3101,7 @@ instance MarshalJSON Network BinfoBalance where
   marshalEncoding net b@BinfoAddrBalance {} =
     A.pairs $
       mconcat
-        [ "address" `A.pair` marshalEncoding net b.address,
+        [ "address" `A.pair` addressEncoding net b.address,
           "final_balance" `A.pair` A.word64 b.balance,
           "n_tx" `A.pair` A.word64 b.txs,
           "total_received" `A.pair` A.word64 b.received,
@@ -3618,8 +3618,9 @@ instance MarshalJSON Network BinfoTxOutput where
         "tx_index" .= o.txidx,
         "script" .= encodeHex o.script
       ]
-        <> [ "addr" .= marshalValue net a
-           | a <- maybeToList o.address
+        <> [ "addr" .= v
+           | a <- maybeToList o.address,
+             v <- maybeToList (addrToJSON net a)
            ]
         <> [ "xpub" .= marshalValue net x
            | x <- maybeToList o.xpub
@@ -3636,8 +3637,9 @@ instance MarshalJSON Network BinfoTxOutput where
           "tx_index" `A.pair` toEncoding o.txidx,
           "script" `A.pair` hexEncoding (B.fromStrict o.script)
         ]
-          <> [ "addr" `A.pair` marshalEncoding net a
-             | a <- maybeToList o.address
+          <> [ "addr" `A.pair` e
+             | a <- maybeToList o.address,
+               e <- maybeToList (addrToEncoding net a)
              ]
           <> [ "xpub" `A.pair` marshalEncoding net x
              | x <- maybeToList o.xpub
@@ -3652,7 +3654,7 @@ instance MarshalJSON Network BinfoTxOutput where
       index <- o .: "n"
       txidx <- o .: "tx_index"
       script <- maybe mzero return . decodeHex =<< o .: "script"
-      address <- o .:? "addr" >>= mapM (unmarshalValue net)
+      address <- o .:? "addr" >>= mapM (addrFromJSON net)
       xpub <- o .:? "xpub" >>= mapM (unmarshalValue net)
       return BinfoTxOutput {..}
 
@@ -4422,3 +4424,22 @@ instance FromJSON BinfoBlockInfos where
   parseJSON =
     A.withObject "BinfoBlockInfos" $ \o ->
       BinfoBlockInfos <$> o .: "blocks"
+
+-- | The JSON of an address that the API writes in a field that must have
+-- one: its text on the network, or @null@ for an address that has none there.
+--
+-- haskoin-core 3 stopped the program with an error for such an address;
+-- haskoin-core 4 says it with a 'Maybe'. The store makes its addresses from
+-- the scripts of the network, which always have a text, so the old output is
+-- unchanged for them. A value built by hand can have no text form (a
+-- SegWit address on a network without SegWit, say). A @null@ is the same
+-- thing the optional fields write for an output without an address, and it
+-- does not read back as an address, so the mistake shows where the JSON is
+-- read, and no wrong text goes out.
+addressValue :: Network -> Address -> Value
+addressValue net = fromMaybe Null . addrToJSON net
+
+-- | 'addressValue' as an aeson 'A.Encoding', which writes the same bytes as
+-- the 'Value' does.
+addressEncoding :: Network -> Address -> A.Encoding
+addressEncoding net = fromMaybe A.null_ . addrToEncoding net
