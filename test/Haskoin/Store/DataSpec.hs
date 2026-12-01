@@ -248,7 +248,8 @@ spec = do
       isOK quiet `shouldBe` True
       healthText quiet `shouldBe` healthText bare
       -- behind on its blocks, it is not
-      isOK (quiet {blocks = BlockHealth 100 10 2} :: HealthCheck) `shouldBe` False
+      let HealthCheck {..} = quiet
+      isOK HealthCheck {blocks = BlockHealth 100 10 2, ..} `shouldBe` False
     it "says how the mempool stands in one word, which is no check either" $ do
       let syncing = MempoolHealth {sources = 1, dirty = False, known = 60000, held = 20000, sync = MempoolSyncing}
       isOK bare {mempool = Just syncing} `shouldBe` True
@@ -461,7 +462,8 @@ spec = do
             grown = case outputs of
               TxOut v _ : os -> Tx {outputs = TxOut v big : os, ..}
               [] -> Tx {..}
-            t = toTransaction btc (td {tx = grown} :: TxData)
+            TxData {..} = td
+            t = toTransaction btc TxData {tx = grown, ..}
          in t.size `shouldBe` fromIntegral (B.length (runPutS (serialize grown)))
     -- an output has an address only where the network has that kind
     forM_

@@ -99,7 +99,7 @@ spec = do
   describe "Parsers" $ do
     it "refuse a path of an xpub that is not one, instead of failing later" $ do
       key <- generate (arbitraryXPubKey)
-      let good = marshalValue btc BinfoXPubPath {key = key, deriv = Deriv :/ 0 :/ 1}
+      let good = marshalValue btc BinfoXPubPath {key = key, deriv = Deriv :/ idx 0 :/ idx 1}
           parse v = A.parseEither (unmarshalValue btc) v :: Either String BinfoXPubPath
       parse good `shouldSatisfy` (not . failed)
       forM_ ["M/0'/1", "0/1", "nonsense"] $ \path ->
@@ -159,8 +159,8 @@ spec = do
   describe "Order" $
     it "of xpub paths has no two different ones equal" $ do
       key <- generate (arbitraryXPubKey)
-      let a = BinfoXPubPath {key = key, deriv = Deriv :/ 0}
-          b = BinfoXPubPath {key = key {index = key.index + 1}, deriv = Deriv :/ 0}
+      let a = BinfoXPubPath {key = key, deriv = Deriv :/ idx 0}
+          b = BinfoXPubPath {key = key {index = key.index + 1}, deriv = Deriv :/ idx 0}
       (a == b, compare a b == EQ) `shouldBe` (False, False)
 
   describe "Client" $ do
