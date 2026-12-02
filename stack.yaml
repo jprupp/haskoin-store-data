@@ -11,9 +11,9 @@ packages:
   - .
 extra-deps:
   - base16-2.0
-  - secp256k1-haskell-3.0.0
+  - secp256k1-haskell-3.1.1
   # haskoin-core 4.0.0 is not on Hackage yet: this commit of the local
   # repository stands in for it. It must become `haskoin-core-4.0.0`
   # from Hackage when the release is out.
   - git: /home/jprupp/Source/haskoin-core
-    commit: 9f3b45ec1e85c72d615be17e6f87e942626b6c23
+    commit: 982ae4dd324da35868c744d8b54398cae2fe34c2
