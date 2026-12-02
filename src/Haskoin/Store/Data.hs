@@ -14,10 +14,10 @@
 --
 -- Most types have three encodings:
 --
--- * binary ('Serial' and 'Binary'/'Serialize' instances), for the types that
+-- * binary ('Serial', 'Binary' and 'Serialize' instances), for the types that
 --   the server keeps in its database and its caches, and only for those;
 -- * JSON ('ToJSON' and 'FromJSON' instances), the encoding of the API;
--- * for types that contain addresses, JSON functions that take the 'Network'
+-- * for types that contain addresses, JSON functions that take the t'Network'
 --   (the @marshal@ functions of 'MarshalJSON'), since the text form of an
 --   address depends on the network.
 --
@@ -43,7 +43,7 @@
 -- the API can use them without depending on RocksDB, Redis or the server.
 --
 -- Values that refer to positions in the chain sort newest first: the binary
--- encoding of 'BlockRef' stores inverted heights and times, and mempool positions
+-- encoding of t'BlockRef' stores inverted heights and times, and mempool positions
 -- sort before confirmed ones. That is the order in which wallets and explorers
 -- want history, so database scans return it directly.
 module Haskoin.Store.Data
@@ -568,7 +568,7 @@ nullBalance _ = False
 -- are those of t'Balance'.
 --
 -- The amounts are written as strings in JSON, as in
--- 'Haskoin.Script.CashToken.TokenData': a category can have up to
+-- t'TokenData' of haskoin-core: a category can have up to
 -- 'maxTokenAmount' tokens, more than a JSON number holds exactly in many
 -- languages.
 data TokenBalance = TokenBalance
@@ -669,7 +669,16 @@ instance MarshalJSON Network TokenBalance where
 -- | The tokens of a category that an address that never held any holds.
 zeroTokenBalance :: Address -> TxHash -> TokenBalance
 zeroTokenBalance address category =
-  TokenBalance {address, category, confirmedTokens = 0, unconfirmedTokens = 0, nfts = 0, tokenUtxo = 0, tokenTxs = 0, receivedTokens = 0}
+  TokenBalance
+    { address,
+      category,
+      confirmedTokens = 0,
+      unconfirmedTokens = 0,
+      nfts = 0,
+      tokenUtxo = 0,
+      tokenTxs = 0,
+      receivedTokens = 0
+    }
 
 -- | The tokens that the script field of an output holds (CashTokens), on the
 -- Bitcoin Cash networks.
@@ -1359,7 +1368,7 @@ toTransaction net t = toTransactionWithId net (txHash t.tx) t
 
 -- | 'toTransaction' for a transaction whose id is known, given here. It
 -- serializes nothing: the size and the weight are counted from the lengths
--- of the parts of the transaction ('txSizes'). Serializing and hashing a
+-- of the parts of the transaction (@txSizes@). Serializing and hashing a
 -- transaction took a quarter of the time of building its API form, for
 -- bytes that the store had just read. The id is taken as given, so it has
 -- to be the id of the transaction.
@@ -2799,7 +2808,7 @@ parseBinfoBlockId t =
   (BinfoBlockHash <$> hexToBlockHash t)
     <|> (BinfoBlockIndex <$> decimal t)
 
--- | Transaction identified by hash or by short number; see 'toIntTxId'.
+-- | Transaction identified by hash or by short number; see @toIntTxId@.
 data BinfoTxId
   = -- | by hash
     BinfoTxIdHash !TxHash

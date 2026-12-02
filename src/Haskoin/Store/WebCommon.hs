@@ -8,16 +8,16 @@
 -- Stability   : experimental
 -- Portability : POSIX
 --
--- Description of the REST API, shared by the server ("Haskoin.Store.Web") and
+-- Description of the REST API, shared by the server (@Haskoin.Store.Web@ of haskoin-store) and
 -- the client ("Haskoin.Store.WebClient").
 --
--- Each endpoint is a type, such as 'GetBlock', with an 'ApiResource' instance
+-- Each endpoint is a type, such as t'GetBlock', with an 'ApiResource' instance
 -- that gives its HTTP method, path, parameters and response type. Parameters
 -- are types with a 'Param' instance, which knows how to encode them in a URL
 -- and parse them back.
 --
--- Endpoints that return lists take a limit, an offset and a start
--- ('LimitsParam'). Results are ordered from newest to oldest.
+-- Endpoints that return lists take a limit, an offset and a start, in a
+-- t'LimitsParam'. Results are ordered from newest to oldest.
 -- Describing each endpoint once, as a type, keeps the server and the client from
 -- drifting apart: the path, parameters and response type that the server routes
 -- are the same ones the client builds requests from.
@@ -270,7 +270,8 @@ newtype GetBlockTimeRaw = GetBlockTimeRaw TimeParam
 -- | Request for the first block with a median time past at or after a time: @GET \/block\/mtp\/:time@.
 data GetBlockMTP = GetBlockMTP !TimeParam !NoTx
 
--- | Request for the first block with a median time past at or after a time, serialized: @GET \/block\/mtp\/:time\/raw@.
+-- | Request for the first block with a median time past at or after a time,
+-- serialized: @GET \/block\/mtp\/:time\/raw@.
 newtype GetBlockMTPRaw = GetBlockMTPRaw TimeParam
 
 -- Transactions
@@ -293,7 +294,9 @@ newtype GetTxsBlock = GetTxsBlock BlockHash
 -- | Request for the transactions of a block, serialized: @GET \/transactions\/block\/:block\/raw@.
 newtype GetTxsBlockRaw = GetTxsBlockRaw BlockHash
 
--- | Request for whether any ancestor of a transaction is a coinbase confirmed after a height, or null if it cannot be computed within limits: @GET \/transaction\/:txid\/after\/:height@.
+-- | Request for whether any ancestor of a transaction is a coinbase confirmed
+-- after a height, or null if it cannot be computed within limits:
+-- @GET \/transaction\/:txid\/after\/:height@.
 data GetTxAfter = GetTxAfter !TxHash !HeightParam
 
 -- | Request to broadcast a transaction: @POST \/transactions@.

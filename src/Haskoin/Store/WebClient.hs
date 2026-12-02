@@ -8,16 +8,16 @@
 --
 -- Client for the REST API of Haskoin Store.
 --
--- Build a request value, such as 'GetAddrBalance', and pass it to 'apiCall'.
+-- Build a request value, such as t'GetAddrBalance', and pass it to 'apiCall'.
 -- The response type follows from the request type. Responses are read from
 -- the JSON of the API ('ApiResponse'). A call returns the error that the
--- server answered with, as 'Store.Except', or the response.
+-- server answered with, as t'Haskoin.Store.Data.Except', or the response.
 --
 -- @
 -- import Data.Default (def)
 --
 -- balance :: Address -> IO (Either Except Balance)
--- balance addr = 'apiCall' def ('GetAddrBalance' addr)
+-- balance addr = 'apiCall' def (GetAddrBalance addr)
 -- @
 --
 -- Requests that take long lists of addresses, transactions or blocks can be
@@ -27,6 +27,7 @@ module Haskoin.Store.WebClient
     ApiConfig (..),
     apiCall,
     apiBatch,
+    Batchable (..),
     apiEvents,
     apiEventsAfter,
 
@@ -175,7 +176,7 @@ instance Default ApiConfig where
 --
 -- Only @GET@ and @POST@ endpoints are supported. The result is the error
 -- that the server answered with, or the response. A request that could
--- not be made, or got no answer, is an error too ('Store.StringError' with
+-- not be made, or got no answer, is an error too ('Haskoin.Store.Data.StringError' with
 -- the reason): no exception of the HTTP client leaves this function.
 apiCall ::
   (ApiResource a b) =>
@@ -236,7 +237,7 @@ apiEvents conf = listenEvents conf Nothing
 -- event it heard, and misses nothing.
 --
 -- The server keeps its last ten thousand events. When it no longer has the
--- one given, or never had it, the answer is 'Store.ThingNotFound': the
+-- one given, or never had it, the answer is 'Haskoin.Store.Data.ThingNotFound': the
 -- client cannot know what it missed, and has to read what it follows again
 -- and listen with 'apiEvents'. A transaction has an event when it enters
 -- the mempool and another if it leaves unconfirmed, both with its hash, and
@@ -286,7 +287,10 @@ data Stopped = Stopped
 instance Exception Stopped
 
 -- | Requests that can be split into several smaller ones whose results are
--- concatenated.
+-- concatenated: the requests that 'apiBatch' takes. Its instances are the
+-- requests of the API that hold a list of blocks (by hash or by height),
+-- transactions or addresses, where a long list would make a request too large
+-- for one call; the class is exported so that the instances show which those are.
 class (ApiResource a b, Monoid b) => Batchable a b where
   -- | Split a request into requests with lists of at most this size.
   resourceBatch :: Natural -> a -> [a]
@@ -423,7 +427,7 @@ jsonOpts opts =
     accept = Endo $ HTTP.header "Accept" .~ ["application/json"]
     stat = Endo $ HTTP.checkResponse ?~ checkStatus
 
--- | Throw the error in the body of an unsuccessful response as 'Store.Except'.
+-- | Throw the error in the body of an unsuccessful response as t'Haskoin.Store.Data.Except'.
 -- A health check that answers 503 is not an error: its body says what is
 -- wrong.
 checkStatus :: ResponseChecker

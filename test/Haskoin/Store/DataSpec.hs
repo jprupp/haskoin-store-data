@@ -349,7 +349,9 @@ spec = do
     it "reads addresses and xpubs separated by bars or commas" $
       forAll (vectorOf 3 (arbitraryAddress btc)) $ \as ->
         forAll (arbitraryXPubKey) $ \x ->
-          let txt = mconcat [t <> sep | (a, sep) <- zip as ["|", ",", "|"], Just t <- [addrToText btc a]] <> xPubExport btc x
+          let txt =
+                mconcat [t <> sep | (a, sep) <- zip as ["|", ",", "|"], Just t <- [addrToText btc a]]
+                  <> xPubExport btc x
            in parseBinfoAddr btc txt `shouldBe` Just (map BinfoAddr as <> [BinfoXpub x])
     it "refuses anything that is neither an address nor an xpub" $
       parseBinfoAddr btc "nonsense" `shouldBe` Nothing

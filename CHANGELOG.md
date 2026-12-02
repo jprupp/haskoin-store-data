@@ -20,6 +20,12 @@ instance any more, and a `Network` has other fields. A program that uses
 both packages moves to haskoin-core 4 with this one. It needs GHC 9.10 or
 later.
 
+### Added
+
+- `Batchable` is exported from `Haskoin.Store.WebClient`, with its method
+  `resourceBatch`: the constraint of `apiBatch`, whose instances show which
+  requests it splits.
+
 ### Changed
 
 - **Needs haskoin-core 4.0.0** (`>= 4.0.0 && < 4.1`).
@@ -33,10 +39,11 @@ later.
   of `Unspent`, `StoreInput`, `StoreOutput` hold `null`, as for an output
   without an address; and the field `addr` of a `BinfoTxOutput` is left out.
   Such JSON does not read back as an address.
-
 - Each component names the packages it uses: the library has the bounds,
   the tests no longer depend on `wreq`, `lens`, `http-client` and the other
   packages of the client, and `-Wunused-packages` keeps it so.
+- Haddock: no ambiguous name and no link to a name or page that does not
+  exist.
 
 ### Tests
 
