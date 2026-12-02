@@ -34,6 +34,10 @@ later.
   without an address; and the field `addr` of a `BinfoTxOutput` is left out.
   Such JSON does not read back as an address.
 
+- Each component names the packages it uses: the library has the bounds,
+  the tests no longer depend on `wreq`, `lens`, `http-client` and the other
+  packages of the client, and `-Wunused-packages` keeps it so.
+
 ### Tests
 
 - Every encoding was compared with the one of 4.0.0, on 40,320 values of

@@ -37,35 +37,38 @@ ghc-options:
   - -Wmissing-home-modules
   - -Wpartial-fields
   - -Wredundant-constraints
+  - -Wunused-packages
   # The records of the API have fields named like Prelude functions (sequence,
   # max, hash, ...), which record wildcards bind, and sum types with fields
   # (BlockRef, ...); changing either would break the programs that use them.
   - -Wno-name-shadowing
   - -Wno-partial-fields
+# every component; the others name their own
 dependencies:
-  - aeson ^>= 2.2.5.1
   - base ^>= 4.21.2.0
-  - binary ^>= 0.8.9.3
-  - bytes ^>= 0.17.5
-  - bytestring ^>= 0.12.2.0
-  - cereal ^>= 0.5.8.3
-  - containers ^>= 0.7
-  - deepseq ^>= 1.5.1.0
-  - hashable ^>= 1.5.1.0
-  - haskoin-core ^>= 4.0.0
-  - network ^>= 3.2.12.0
-  - string-conversions ^>= 0.4.0.1
-  - text ^>= 2.1.4
-  - time ^>= 1.14
-  - unordered-containers ^>= 0.2.21
-  - wreq ^>= 0.5.4.5
-  - http-types ^>= 0.12.6
-  - lens ^>= 5.3.6
-  - data-default ^>= 0.8.0.2
-  - http-client ^>= 0.7.19
-  - vector ^>= 0.13.2.0
 library:
   source-dirs: src
+  dependencies:
+    - aeson ^>= 2.2.5.1
+    - binary ^>= 0.8.9.3
+    - bytes ^>= 0.17.5
+    - bytestring ^>= 0.12.2.0
+    - cereal ^>= 0.5.8.3
+    - containers ^>= 0.7
+    - data-default ^>= 0.8.0.2
+    - deepseq ^>= 1.5.1.0
+    - hashable ^>= 1.5.1.0
+    - haskoin-core ^>= 4.0.0
+    - http-client ^>= 0.7.19
+    - http-types ^>= 0.12.6
+    - lens ^>= 5.3.6
+    - network ^>= 3.2.12.0
+    - string-conversions ^>= 0.4.0.1
+    - text ^>= 2.1.4
+    - time ^>= 1.14
+    - unordered-containers ^>= 0.2.21
+    - vector ^>= 0.13.2.0
+    - wreq ^>= 0.5.4.5
   exposed-modules:
     - Haskoin.Store.Data
     - Haskoin.Store.WebClient
@@ -82,8 +85,18 @@ tests:
       - -rtsopts
       - -with-rtsopts=-N
     dependencies:
+      - aeson
+      - binary
+      - bytes
+      - bytestring
+      - cereal
+      - containers
+      - haskoin-core
       - haskoin-store-data
       - hspec ^>= 2.11.18
       - network
       - QuickCheck ^>= 2.17.1.0
+      - string-conversions
       - temporary
+      - text
+      - unordered-containers
