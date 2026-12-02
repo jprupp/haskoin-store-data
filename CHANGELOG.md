@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
-## [5.0.0] - 2026-12-01
+## [5.0.0] - 2026-12-07
 
 For haskoin-core 4.0.0. The JSON and the binary encodings of every type are
 byte for byte what they were in 4.0.0: only the dependency, and what a
