@@ -110,8 +110,6 @@ module Haskoin.Store.Data
     DatabaseHealth (..),
     MempoolHealth (..),
     HealthCheck (..),
-    MempoolSync (..),
-    mempoolSyncWord,
     healthText,
     blocksText,
     lastBlockText,
@@ -1986,50 +1984,24 @@ data MempoolHealth = MempoolHealth
     -- | transactions held: being offered, or waiting for one that they
     -- spend from
     held :: !Word32,
-    -- | how the shared mempool stands with the mempools of the nodes of
-    -- the operator, a t'MempoolSync'. It reads as 'MempoolUnknown' from a
-    -- store from before the field.
-    sync :: !MempoolSync
+    -- | whether the shared mempool is as full as the store's sources, or
+    -- its peers, let it be. With a source (a peer that gives its whole
+    -- mempool, or the RPC of a node), the store has read every source and
+    -- taken in all that they named. With none, it has a peer, the blocks
+    -- of its nodes, and the tip of its fleet at its best block. Synced is
+    -- complete only as far as the sources allow: with none, the mempool
+    -- holds what peers announced since they connected; with the RPC of a
+    -- node, it is that node's view.
+    synced :: !Bool,
+    -- | whether at least one source is connected now: 'sources' above 0
+    sourced :: !Bool,
+    -- | whether the shared mempool has been 'synced' at least once since
+    -- the store started, as a pump is primed once it was first filled: a
+    -- store that lost its source, or whose shared mempool lost what it
+    -- had, is primed and not synced
+    primed :: !Bool
   }
   deriving (Show, Eq, Generic, NFData)
-
--- | How the shared mempool stands with the mempools of the nodes that the
--- operator of a store trusts, in one word: @sync@ in the JSON of a
--- t'MempoolHealth'.
---
--- It was a boolean once, whether the mempool is still filling. A store
--- whose peers are all strangers cannot say either: what a stranger names
--- is not what the mempool should have, so there is nothing to measure it
--- against, and such a store said that it was filling for ever.
-data MempoolSync
-  = -- | @syncing@: the store has a node of its operator to read a whole
-    -- mempool from, and since it started, or since the shared mempool
-    -- lost what it had, it has not yet read every such node and taken in
-    -- all that they named. Until then it shows fewer unconfirmed
-    -- transactions than its node has.
-    MempoolSyncing
-  | -- | @synced@: it has
-    MempoolSynced
-  | -- | @unknown@: the store has no node of its operator to read a whole
-    -- mempool from, only strangers or nobody, and cannot tell
-    MempoolUnknown
-  deriving (Show, Eq, Ord, Enum, Bounded, Generic, NFData)
-
-instance ToJSON MempoolSync where
-  toJSON = A.String . mempoolSyncWord
-
-instance FromJSON MempoolSync where
-  parseJSON = A.withText "MempoolSync" $ \t ->
-    case [s | s <- [minBound .. maxBound], mempoolSyncWord s == t] of
-      [s] -> return s
-      _ -> fail ("Not a state of the mempool: " <> T.unpack t)
-
--- | The word of a t'MempoolSync' in JSON: one word, in lower case.
-mempoolSyncWord :: MempoolSync -> Text
-mempoolSyncWord = \case
-  MempoolSyncing -> "syncing"
-  MempoolSynced -> "synced"
-  MempoolUnknown -> "unknown"
 
 instance ToJSON MempoolHealth where
   toJSON m =
@@ -2038,7 +2010,9 @@ instance ToJSON MempoolHealth where
         "dirty" .= m.dirty,
         "known" .= m.known,
         "held" .= m.held,
-        "sync" .= m.sync,
+        "synced" .= m.synced,
+        "sourced" .= m.sourced,
+        "primed" .= m.primed,
         "text" .= mempoolText m
       ]
 
@@ -2049,7 +2023,9 @@ instance FromJSON MempoolHealth where
       dirty <- o .: "dirty"
       known <- o .: "known"
       held <- o .: "held"
-      sync <- o .:? "sync" .!= MempoolUnknown
+      synced <- o .: "synced"
+      sourced <- o .: "sourced"
+      primed <- o .: "primed"
       return MempoolHealth {..}
 
 -- | Health of the store, as returned by @\/health@. It is healthy if it
@@ -2194,7 +2170,7 @@ healthText h
         ]
           <> [slow | Just d <- [h.database], d.writes == WritesDelayed]
           <> [noSourceText | Just m <- [h.mempool], m.sources == 0]
-          <> [syncingText | Just m <- [h.mempool], m.sync == MempoolSyncing]
+          <> [syncingText | Just m <- [h.mempool], not m.synced]
           <> warned
   | otherwise = "The store is not healthy. " <> T.unwords (problems <> warned)
   where
@@ -2334,17 +2310,11 @@ noSourceText =
   "The store has nothing to read a whole mempool from again, no peer that gives its \
   \own and no RPC of a node: a transaction that it misses stays missed until a block has it."
 
--- | What is said of a store whose shared mempool is still syncing.
+-- | What is said of a store whose shared mempool is not synced.
 syncingText :: Text
 syncingText =
-  "Its mempool is still syncing: it has not yet taken in all that its nodes have, \
-  \and shows fewer unconfirmed transactions than its node until it has."
-
--- | What is said of a store that cannot tell how its mempool stands.
-unknownSyncText :: Text
-unknownSyncText =
-  "It has no node of its operator to measure its mempool against, \
-  \and cannot tell whether it has all that a node has."
+  "Its mempool is not synced yet: it has not taken in all that its sources have, \
+  \or, with no source, it has no peer or not the blocks of its nodes."
 
 -- | How the store stands with the mempool of its nodes, a
 -- t'MempoolHealth', for people.
@@ -2371,8 +2341,7 @@ mempoolText m =
              ]
          | m.known > 0
          ]
-      <> [syncingText | m.sync == MempoolSyncing]
-      <> [unknownSyncText | m.sync == MempoolUnknown, m.sources > 0]
+      <> [syncingText | not m.synced]
   where
     isAre = if m.known == 1 then "is" else "are"
 

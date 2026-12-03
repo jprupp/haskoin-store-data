@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ## [5.0.0] - 2026-12-07
 
 For haskoin-core 4.0.0. The JSON and the binary encodings of every type are
-byte for byte what they were in 4.0.0: only the dependency, and what a
-`SoftPath` or an `Address` is, change under them.
+byte for byte what they were in 4.0.0, but the `mempool` of the health
+check (below): only the dependency, and what a `SoftPath` or an `Address`
+is, change under them.
 
 This is a major release because the types of this package hold those of
 haskoin-core. `BinfoXPubPath.deriv` is a `SoftPath` whose steps are now
@@ -29,6 +30,18 @@ later.
 ### Changed
 
 - **Needs haskoin-core 4.0.0** (`>= 4.0.0 && < 4.1`).
+- **The `mempool` of the health check says in booleans how it stands**
+  (the owner's decision), and never `unknown`. `MempoolHealth` loses
+  `sync` and gets three fields, each a boolean named by one word that
+  says what true means: `synced`, whether the shared mempool is as full
+  as the store's sources, or its peers, let it be; `sourced`, whether a
+  source is connected now; and `primed`, whether the mempool has been
+  synced at least once since the store started. `MempoolSync` and
+  `mempoolSyncWord` are gone. The JSON has `synced`, `sourced` and
+  `primed` in place of `sync`, and a `mempool` without them is refused,
+  not read as `unknown`: a client of 5.0.0 reads only stores of 3.0.0.
+  The text says that the mempool is not synced yet where it said that it
+  was syncing, and no longer says that the store cannot tell.
 - **An address that has no text form on the network is written as `null`,
   or left out, where haskoin-core 3 stopped the program with an error.**
   The store makes its addresses from the scripts of the network, which
