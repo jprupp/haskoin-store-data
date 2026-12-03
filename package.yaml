@@ -99,4 +99,5 @@ tests:
       - string-conversions
       - temporary
       - text
+      - time
       - unordered-containers

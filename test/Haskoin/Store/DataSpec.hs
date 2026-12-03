@@ -17,7 +17,9 @@ import Data.IntMap qualified as IntMap
 import Data.Maybe (fromJust, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.String.Conversions (cs)
 import Data.Text.Encoding (encodeUtf8)
+import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Haskoin
 import Haskoin.Store.Data
 import Haskoin.Store.Gen
@@ -104,7 +106,15 @@ spec = do
               redis = Nothing,
               database = Nothing,
               mempool = Nothing,
+              consensus = Nothing,
               warnings = []
+            }
+        refusal =
+          RefusalHealth
+            { hash = "0000000000000000000000000000000000000000000000000000000000000000",
+              height = 111,
+              reason = "bad-cb-amount",
+              time = posixSecondsToUTCTime 0
             }
         database =
           DatabaseHealth
@@ -127,6 +137,31 @@ spec = do
         without key = \case
           A.Object o -> A.Object (KeyMap.delete key o)
           v -> v
+    it "reads what a store wrote before there was a consensus section" $ do
+      let c = ConsensusHealth True Nothing
+      A.fromJSON (without "consensus" (A.toJSON bare {consensus = Just c})) `shouldBe` A.Success bare
+    it "writes the consensus section as the store always did" $ do
+      let section c = case A.toJSON bare {consensus = Just c} of
+            A.Object o -> KeyMap.lookup "consensus" o
+            _ -> Nothing
+      section (ConsensusHealth True Nothing)
+        `shouldBe` A.decode "{\"sound\":true,\"last-refusal\":null}"
+      section (ConsensusHealth False (Just refusal))
+        `shouldBe` A.decode
+          ( mconcat
+              [ "{\"sound\":false,\"last-refusal\":{",
+                "\"hash\":\"",
+                cs (blockHashToHex refusal.hash),
+                "\",\"height\":111,\"reason\":\"bad-cb-amount\",",
+                "\"time\":\"1970-01-01T00:00:00Z\"}}"
+              ]
+          )
+    it "fails the health of a store that is not sound, and says why first" $ do
+      let c = ConsensusHealth False (Just refusal)
+      isOK bare {consensus = Just c} `shouldBe` False
+      isOK bare {consensus = Just c {sound = True}} `shouldBe` True
+      healthText bare {consensus = Just c}
+        `shouldSatisfy` T.isPrefixOf "The store is not healthy. It refused a block"
     it "reads what a store wrote before there was a check of Redis" $ do
       A.fromJSON (without "redis" (A.toJSON bare {redis = Just False})) `shouldBe` A.Success bare
     it "refuses a time that it cannot read, instead of failing when the time is used" $ do
@@ -200,6 +235,7 @@ spec = do
                 redis = Just True,
                 database = Just database {size = 412000000000, liveData = 405300000000, flushes = 0},
                 mempool = Just (MempoolHealth 1 False 0 0 True True True),
+                consensus = Just (ConsensusHealth True Nothing),
                 warnings = []
               }
       healthText example

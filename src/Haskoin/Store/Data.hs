@@ -109,6 +109,8 @@ module Haskoin.Store.Data
     DatabaseWrites (..),
     DatabaseHealth (..),
     MempoolHealth (..),
+    RefusalHealth (..),
+    ConsensusHealth (..),
     HealthCheck (..),
     healthText,
     blocksText,
@@ -2028,6 +2030,73 @@ instance FromJSON MempoolHealth where
       primed <- o .: "primed"
       return MempoolHealth {..}
 
+-- | A block that the store refused for breaking a rule of the chain, as
+-- @\/health@ shows it in the @last-refusal@ of 'ConsensusHealth'.
+data RefusalHealth = RefusalHealth
+  { -- | the block that was refused
+    hash :: !BlockHash,
+    -- | its height
+    height :: !BlockHeight,
+    -- | the reject string of the node, such as @bad-cb-amount@
+    reason :: !Text,
+    -- | when the store refused it
+    time :: !UTCTime
+  }
+  deriving (Show, Eq, Generic, NFData)
+
+instance ToJSON RefusalHealth where
+  toJSON r =
+    A.object
+      [ "hash" .= blockHashToHex r.hash,
+        "height" .= r.height,
+        "reason" .= r.reason,
+        "time" .= r.time
+      ]
+
+instance FromJSON RefusalHealth where
+  parseJSON =
+    A.withObject "RefusalHealth" $ \o -> do
+      hash <- o .: "hash" >>= \t -> maybe (fail "Not a block hash") return (hexToBlockHash t)
+      height <- o .: "height"
+      reason <- o .: "reason"
+      time <- o .: "time"
+      return RefusalHealth {..}
+
+-- | Whether the store agrees with the network on the rules of the chain:
+-- the @consensus@ section of @\/health@.
+--
+-- Miners spend real work on a block, and a block that breaks a rule costs
+-- its miner the reward, so miners make valid blocks. A store that refuses
+-- one may no longer follow the chain that the network follows, and its
+-- answers may be wrong: something went badly wrong, in a miner's software,
+-- in a split of the network or in Haskoin itself. So a store that is not
+-- 'sound' is not healthy ('isOK' of t'HealthCheck'), and a load balancer
+-- stops sending it requests, until a later block passes every check.
+--
+-- A header that fails its proof of work, a block that is not what its
+-- header commits to, and a block that is slow or missing are none of this:
+-- anybody can send them for free.
+data ConsensusHealth = ConsensusHealth
+  { -- | no refusal is unresolved: none since the store started, or a block
+    -- that got every check was connected since the last one
+    sound :: !Bool,
+    -- | the last block refused for breaking a rule, if any since the store
+    -- started, and kept after a valid block resolved it, for the operator
+    -- to read
+    lastRefusal :: !(Maybe RefusalHealth)
+  }
+  deriving (Show, Eq, Generic, NFData)
+
+instance ToJSON ConsensusHealth where
+  toJSON c = A.object ["sound" .= c.sound, "last-refusal" .= c.lastRefusal]
+
+instance FromJSON ConsensusHealth where
+  parseJSON =
+    A.withObject "ConsensusHealth" $ \o -> do
+      sound <- o .: "sound"
+      lastRefusal <- o .:? "last-refusal"
+      return ConsensusHealth {..}
+
 -- | Health of the store, as returned by @\/health@. It is healthy if it
 -- has the blocks of its nodes: the database keeps up with the headers,
 -- the best header is recent, enough peers are connected, and the database
@@ -2051,8 +2120,13 @@ instance FromJSON MempoolHealth where
 -- knowing and not worth taking the store out of service for, so it has a
 -- field of its own, and @\/health@ answers 203 instead of 200.
 --
--- The field may be missing in the JSON, where it reads as 'Nothing'. So the output of a store
--- from before the field can still be read, and a client from before it
+-- The one other thing that fails it is 'consensus': a store that refused a
+-- block that has the work of a miner, and has not connected a block that
+-- passes every check since, is not 'sound' and is not healthy.
+--
+-- The fields 'redis', 'database', 'mempool' and 'consensus' may be missing
+-- in the JSON, where they read as 'Nothing'. So the output of a store
+-- from before them can still be read, and a client from before it
 -- reads the output of a new store.
 --
 -- 'warnings' are not checks either. A warning is something about how the
@@ -2085,6 +2159,10 @@ data HealthCheck = HealthCheck
     -- | how the store stands with the mempool of its nodes; 'Nothing'
     -- from a store from before it. It is not one of the checks.
     mempool :: !(Maybe MempoolHealth),
+    -- | whether the store agrees with the network on the rules of the
+    -- chain; 'Nothing' from a store from before it. It fails the health
+    -- when it is not 'sound'.
+    consensus :: !(Maybe ConsensusHealth),
     -- | what the operator should put right in how the store is set up, a
     -- sentence each; none from a store from before it. Not checks.
     warnings :: ![Text]
@@ -2097,7 +2175,8 @@ instance Healthy HealthCheck where
       [ isOK h.blocks,
         isOK h.lastBlock,
         isOK h.peers,
-        all isOK h.database
+        all isOK h.database,
+        all (.sound) h.consensus
       ]
 
 instance ToJSON HealthCheck where
@@ -2117,6 +2196,7 @@ instance ToJSON HealthCheck where
         <> ["redis" .= A.object ["ok" .= up, "text" .= redisText up] | Just up <- [h.redis]]
         <> ["database" .= d | Just d <- [h.database]]
         <> ["mempool" .= m | Just m <- [h.mempool]]
+        <> ["consensus" .= c | Just c <- [h.consensus]]
         <> ["warnings" .= h.warnings | not (null h.warnings)]
     where
       -- the JSON of a check with what it means: the text depends on which
@@ -2142,6 +2222,7 @@ instance FromJSON HealthCheck where
       redis <- o .:? "redis" >>= mapM (.: "ok")
       database <- o .:? "database"
       mempool <- o .:? "mempool"
+      consensus <- o .:? "consensus"
       warnings <- o .:? "warnings" .!= []
       return HealthCheck {..}
 
@@ -2177,11 +2258,21 @@ healthText h
     slow = "RocksDB delays writes while it compacts the database."
     warned = ["Warning: " <> w <> "." | w <- h.warnings]
     problems =
-      [blocksText h.blocks | not (isOK h.blocks)]
+      [unsoundText | Just c <- [h.consensus], not c.sound]
+        <> [blocksText h.blocks | not (isOK h.blocks)]
         <> [lastBlockText h.lastBlock | not (isOK h.lastBlock)]
         <> [peersText h.peers | not (isOK h.peers)]
         <> [databaseText d | Just d <- [h.database], not (isOK d)]
         <> [redisText False | h.redis == Just False]
+
+-- | What is said of a store that is not 'sound', first in 'healthText'.
+unsoundText :: Text
+unsoundText =
+  T.unwords
+    [ "It refused a block that has the work of a miner,",
+      "and no block that passes every check came since. Miners make valid blocks:",
+      "something went badly wrong, possibly in Haskoin. See consensus."
+    ]
 
 -- | What the check of the blocks found, a t'BlockHealth', for people.
 blocksText :: BlockHealth -> Text

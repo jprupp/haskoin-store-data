@@ -23,6 +23,15 @@ later.
 
 ### Added
 
+- **The `consensus` section of the health check is a typed field.**
+  `HealthCheck` has `consensus :: Maybe ConsensusHealth`, with `sound`, whether
+  the store has no unresolved refusal of a block that has the work of a
+  miner, and `lastRefusal :: Maybe RefusalHealth` (`hash`, `height`, `reason`,
+  `time`). The JSON is what the store wrote by hand before: `consensus` with
+  `sound` and `last-refusal`. A store that is not `sound` fails `isOK`, and
+  `healthText` says why first. The field may be missing, and reads as
+  `Nothing`. Code that builds a `HealthCheck` with the constructor gives it
+  one more field.
 - `Batchable` is exported from `Haskoin.Store.WebClient`, with its method
   `resourceBatch`: the constraint of `apiBatch`, whose instances show which
   requests it splits.

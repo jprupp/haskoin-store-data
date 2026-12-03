@@ -39,6 +39,8 @@ where
 import Data.ByteString qualified as B
 import Data.Maybe (isJust)
 import Data.String.Conversions (cs)
+import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
+import Data.Word (Word32)
 import Haskoin
 import Haskoin.Store.Data
 import Haskoin.Util.Arbitrary
@@ -184,10 +186,22 @@ instance Arbitrary MempoolHealth where
       <*> arbitrary
       <*> arbitrary
 
+instance Arbitrary RefusalHealth where
+  arbitrary =
+    RefusalHealth
+      <$> arbitraryBlockHash
+      <*> arbitrary
+      <*> (cs <$> (arbitrary :: Gen String))
+      <*> (posixSecondsToUTCTime . fromIntegral <$> (arbitrary :: Gen Word32))
+
+instance Arbitrary ConsensusHealth where
+  arbitrary = ConsensusHealth <$> arbitrary <*> arbitrary
+
 instance Arbitrary HealthCheck where
   arbitrary =
     HealthCheck
       <$> arbitrary
+      <*> arbitrary
       <*> arbitrary
       <*> arbitrary
       <*> arbitrary
